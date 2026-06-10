@@ -1,0 +1,160 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  WORKER
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum SyncStatus {
+  PENDING
+  SYNCED
+  FAILED
+}
+
+enum SyncBatchStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum GeofenceEventType {
+  ENTER
+  EXIT
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  passwordHash  String
+  name          String?
+  role          Role           @default(WORKER)
+  teamId        String?
+  deviceToken   String?
+  tasks         Task[]         @relation("AssignedTasks")
+  locations     Location[]
+  reports       Report[]
+  refreshTokens RefreshToken[]
+  syncBatches   SyncBatch[]
+  geofenceEvents GeofenceEvent[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Task {
+  id             String          @id @default(uuid())
+  title          String
+  description    String?
+  status         TaskStatus      @default(PENDING)
+  assignedToId   String
+  assignedTo     User            @relation("AssignedTasks", fields: [assignedToId], references: [id])
+  geofenceLat    Float?
+  geofenceLng    Float?
+  geofenceRadius Int? // in meters
+  // PostGIS geography column, maintained by trigger from geofenceLat/geofenceLng.
+  geofenceGeom   Unsupported("geography(Point, 4326)")?
+  reports        Report[]
+  geofenceEvents GeofenceEvent[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([assignedToId, status])
+}
+
+model Location {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  latitude  Float
+  longitude Float
+  accuracy  Float?
+  // PostGIS geography column, maintained by trigger from latitude/longitude.
+  geom      Unsupported("geography(Point, 4326)")?
+  timestamp DateTime @default(now())
+
+  @@index([userId, timestamp])
+}
+
+model Report {
+  id             String     @id @default(uuid())
+  taskId         String
+  task           Task       @relation(fields: [taskId], references: [id])
+  userId         String
+  user           User       @relation(fields: [userId], references: [id])
+  payload        Json
+  syncStatus     SyncStatus @default(SYNCED)
+  idempotencyKey String     @unique
+  createdAt      DateTime   @default(now())
+
+  @@index([taskId])
+  @@index([userId])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  tokenHash String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  entity     String?
+  entityId   String?
+  metadata   Json?
+  statusCode Int
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+}
+
+model SyncBatch {
+  id             String          @id @default(uuid())
+  userId         String
+  user           User            @relation(fields: [userId], references: [id])
+  status         SyncBatchStatus @default(PENDING)
+  itemCount      Int
+  processedCount Int             @default(0)
+  failedCount    Int             @default(0)
+  error          String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([userId, status])
+}
+
+model GeofenceEvent {
+  id         String            @id @default(uuid())
+  userId     String
+  user       User              @relation(fields: [userId], references: [id])
+  taskId     String
+  task       Task              @relation(fields: [taskId], references: [id])
+  type       GeofenceEventType
+  locationId String?
+  createdAt  DateTime          @default(now())
+
+  @@index([taskId, userId, createdAt])
+}
