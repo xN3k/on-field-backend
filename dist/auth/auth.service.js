@@ -88,6 +88,21 @@ let AuthService = class AuthService {
         });
         return this.issueTokens(stored.user);
     }
+    async changePassword(userId, currentPassword, newPassword) {
+        const user = await this.users.findByIdOrThrow(userId);
+        if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+            throw new common_1.UnauthorizedException('Current password is incorrect');
+        }
+        const passwordHash = await bcrypt.hash(newPassword, 10);
+        await this.prisma.user.update({
+            where: { id: userId },
+            data: { passwordHash },
+        });
+        await this.prisma.refreshToken.updateMany({
+            where: { userId, revokedAt: null },
+            data: { revokedAt: new Date() },
+        });
+    }
     async logout(rawToken) {
         const tokenHash = this.hashToken(rawToken);
         await this.prisma.refreshToken.updateMany({

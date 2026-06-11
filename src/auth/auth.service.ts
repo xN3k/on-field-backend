@@ -68,6 +68,27 @@ export class AuthService {
     return this.issueTokens(stored.user);
   }
 
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const user = await this.users.findByIdOrThrow(userId);
+    if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+    // Invalidate every existing session — the user must re-authenticate.
+    await this.prisma.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
   async logout(rawToken: string): Promise<void> {
     const tokenHash = this.hashToken(rawToken);
     await this.prisma.refreshToken.updateMany({

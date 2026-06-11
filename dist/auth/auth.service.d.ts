@@ -25,6 +25,7 @@ export declare class AuthService {
     validateUser(email: string, password: string): Promise<User>;
     login(email: string, password: string): Promise<AuthResult>;
     refresh(rawToken: string): Promise<AuthResult>;
+    changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void>;
     logout(rawToken: string): Promise<void>;
     private issueTokens;
     private persistRefreshToken;

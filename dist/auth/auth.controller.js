@@ -19,6 +19,7 @@ const public_decorator_1 = require("../common/decorators/public.decorator");
 const user_entity_1 = require("../users/entities/user.entity");
 const users_service_1 = require("../users/users.service");
 const auth_service_1 = require("./auth.service");
+const change_password_dto_1 = require("./dto/change-password.dto");
 const login_dto_1 = require("./dto/login.dto");
 const refresh_dto_1 = require("./dto/refresh.dto");
 const register_dto_1 = require("./dto/register.dto");
@@ -38,6 +39,9 @@ let AuthController = class AuthController {
     }
     async logout(dto) {
         await this.authService.logout(dto.refreshToken);
+    }
+    async changePassword(user, dto) {
+        await this.authService.changePassword(user.userId, dto.currentPassword, dto.newPassword);
     }
     async me(user) {
         return user_entity_1.UserEntity.from(await this.usersService.findByIdOrThrow(user.userId));
@@ -78,6 +82,15 @@ __decorate([
     __metadata("design:paramtypes", [refresh_dto_1.RefreshDto]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "logout", null);
+__decorate([
+    (0, common_1.HttpCode)(common_1.HttpStatus.NO_CONTENT),
+    (0, common_1.Post)('change-password'),
+    __param(0, (0, current_user_decorator_1.CurrentUser)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, change_password_dto_1.ChangePasswordDto]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "changePassword", null);
 __decorate([
     (0, common_1.Get)('me'),
     __param(0, (0, current_user_decorator_1.CurrentUser)()),
